@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Faktury LK — Panel Finansowy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .cal-day { min-height: 70px; }
+    @media (max-width: 640px) { .cal-day { min-height: 56px; } }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+
+  <!-- EKRAN LOGOWANIA -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-slate-900">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 sm:p-7">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-500 text-white text-xl font-extrabold mb-3 shadow-lg shadow-amber-500/30">
+          LK
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Faktury LK</h1>
+        <p class="text-xs text-slate-500 mt-1">Zaloguj się, aby zarządzać fakturami i saldem</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label for="loginUser" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Wybierz osobę</label>
+          <select id="loginUser" class="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm bg-white focus:ring-2 focus:ring-amber-500 outline-none"></select>
+        </div>
+        <div>
+          <label for="loginPin" class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kod PIN (4 cyfry)</label>
+          <input id="loginPin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" required
+            class="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-center text-2xl tracking-[0.5em] font-bold focus:ring-2 focus:ring-amber-500 outline-none" />
+        </div>
+        <p id="loginErr" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-center"></p>
+        <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl text-sm transition cursor-pointer">
+          Zaloguj się
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-500 text-center leading-relaxed">
+        Startowe PIN-y: <strong>Szef</strong> (1234) • <strong>Biuro</strong> (0000)<br />
+        <strong>Jan</strong> (1111) • <strong>Marek</strong> (2222)
+      </div>
+    </div>
+  </div>
+
+  <!-- GŁÓWNA APLIKACJA -->
+  <div id="appScreen" class="hidden min-h-screen flex flex-col">
+
+    <!-- Górny pasek -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 flex items-center justify-center font-extrabold text-sm">LK</div>
+          <div>
+            <div class="font-bold leading-tight text-sm sm:text-base">Faktury LK</div>
+            <div id="roleSubtitle" class="text-[11px] text-slate-300">Panel finansowy</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="userBadge" class="text-xs bg-slate-800 border border-slate-700 px-2.5 py-1.5 rounded-lg font-medium"></span>
+          <button onclick="logout()" class="text-xs bg-rose-600 hover:bg-rose-500 px-3 py-1.5 rounded-lg font-semibold cursor-pointer">Wyloguj</button>
+        </div>
+      </div>
+
+      <!-- Zakładki -->
+      <nav class="max-w-6xl mx-auto px-4 flex gap-1 border-t border-slate-800 overflow-x-auto">
+        <button onclick="switchTab('calendar')" id="tab-calendar" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-amber-500 text-amber-400 whitespace-nowrap cursor-pointer">
+          Kalendarz
+        </button>
+        <button onclick="switchTab('pending')" id="tab-pending" class="tab-btn admin-only hidden px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+          Do zatwierdzenia
+          <span id="pendingBadge" class="hidden text-[10px] font-bold bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('unpaid')" id="tab-unpaid" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-1.5 cursor-pointer">
+          Nieopłacone
+          <span id="unpaidBadge" class="hidden text-[10px] font-bold bg-rose-600 text-white px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('team')" id="tab-team" class="tab-btn admin-only hidden px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap cursor-pointer">
+          Zespół
+        </button>
+      </nav>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto p-3 sm:p-4 flex-1 space-y-4">
+
+      <!-- PASEK SALDA FIRMY (tylko Szef / Biuro) -->
+      <section class="admin-only hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="text-[11px] uppercase font-bold text-slate-500 tracking-wide">Aktualne saldo firmy (tylko zatwierdzone)</div>
+            <div id="balCurrent" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-0.5">0,00 zł</div>
+            <div class="text-xs text-slate-500 mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+              <span>Początkowe: <strong id="balStart" class="text-slate-700">0,00 zł</strong></span>
+              <span>Dochody: <strong id="balInc" class="text-emerald-600">+0,00 zł</strong></span>
+              <span>Koszty: <strong id="balExp" class="text-rose-600">−0,00 zł</strong></span>
+              <span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 font-semibold border border-rose-200">
+                Nieopłacone: <span id="balUnpaid">0,00 zł</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-2">
+            <form onsubmit="saveBalance(event)" class="flex items-end gap-2">
+              <div>
+                <label for="startBalInput" class="block text-[10px] font-semibold text-slate-500 uppercase mb-1">Saldo początkowe (zł)</label>
+                <input id="startBalInput" type="number" step="0.01" placeholder="np. 5000"
+                  class="w-36 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-amber-500 outline-none" />
+              </div>
+              <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white font-semibold px-4 py-2 rounded-xl text-sm cursor-pointer">Zapisz</button>
+            </form>
+            <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3.5 py-2 rounded-xl text-sm cursor-pointer">
+              CSV
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- WIDOK: KALENDARZ + FORMULARZ DNIA -->
+      <section id="view-calendar" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4">
+          <div class="flex items-center justify-between mb-3">
+            <button onclick="changeMonth(-1)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">&larr;</button>
+            <h2 id="monthLabel" class="text-base sm:text-lg font-bold capitalize"></h2>
+            <button onclick="changeMonth(1)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold cursor-pointer">&rarr;</button>
+          </div>
+          <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-500 mb-1">
+            <div>Pn</div><div>Wt</div><div>Śr</div><div>Cz</div><div>Pt</div><div>So</div><div>Nd</div>
+          </div>
+          <div id="calGrid" class="grid grid-cols-7 gap-1"></div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-2 text-center">
+            <div class="bg-emerald-50 rounded-xl p-2">
+              <div class="text-[10px] sm:text-[11px] text-emerald-700 font-medium">Dochód m-c</div>
+              <div id="mInc" class="text-xs sm:text-sm font-bold text-emerald-700">0,00 zł</div>
+            </div>
+            <div class="bg-rose-50 rounded-xl p-2">
+              <div class="text-[10px] sm:text-[11px] text-rose-700 font-medium">Koszty m-c</div>
+              <div id="mExp" class="text-xs sm:text-sm font-bold text-rose-700">0,00 zł</div>
+            </div>
+            <div class="bg-slate-100 rounded-xl p-2">
+              <div class="text-[10px] sm:text-[11px] text-slate-600 font-medium">Wynik netto</div>
+              <div id="mNet" class="text-xs sm:text-sm font-bold text-slate-900">0,00 zł</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel wybranego dnia -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div>
+              <div class="text-[11px] text-slate-500">Wybrany dzień</div>
+              <h3 id="dayLabel" class="font-bold text-base"></h3>
+            </div>
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Faktury LK</span>
+          </div>
+
+          <div id="dayList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+
+          <form onsubmit="addEntry(event)" class="pt-3 border-t border-slate-100 space-y-2.5">
+            <div class="text-xs font-bold text-slate-800">Dodaj fakturę / koszt</div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="fType" onchange="updateCats()" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white font-semibold">
+                <option value="expense">− Koszt / Faktura</option>
+                <option value="income">+ Dochód / Przychód</option>
+              </select>
+              <select id="fCat" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="fAmount" type="number" step="0.01" min="0.01" required placeholder="Kwota (zł)" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs" />
+              <select id="fPay" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white">
+                <option value="Przelew">Przelew</option>
+                <option value="Gotówka">Gotówka</option>
+                <option value="Do zapłaty">Do zapłaty</option>
+              </select>
+            </div>
+            <input id="fDesc" type="text" placeholder="Opis (np. nr faktury, sklep, paliwo)" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs" />
+            <label class="flex items-center gap-2 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
+              <input id="fUnpaid" type="checkbox" class="rounded text-rose-600" />
+              Oznacz jako nieopłacone
+            </label>
+            <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs cursor-pointer">
+              + Zapisz wpis
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- WIDOK: DO ZATWIERDZENIA (tylko Szef / Biuro) -->
+      <section id="view-pending" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-amber-200 p-4">
+          <h2 class="text-lg font-bold text-slate-900">Faktury do zatwierdzenia przez Szefa</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Dopiero po kliknięciu <strong>Zatwierdź</strong> kwota odejmie się lub doliczy do salda firmy.</p>
+        </div>
+        <div id="pendingList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- WIDOK: NIEOPŁACONE -->
+      <section id="view-unpaid" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-rose-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Nieopłacone faktury i koszty</h2>
+            <p class="text-xs text-slate-500">Wszystkie wpisy oznaczone jako zaległe / nieopłacone.</p>
+          </div>
+          <div class="bg-rose-50 border border-rose-200 rounded-xl px-4 py-2 text-right">
+            <div class="text-[10px] uppercase font-bold text-rose-700">Suma nieopłaconych</div>
+            <div id="unpaidTotal" class="text-lg font-extrabold text-rose-700">0,00 zł</div>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-left min-w-[600px]">
+            <thead class="text-[11px] uppercase text-slate-500 border-b">
+              <tr>
+                <th class="py-2 pr-3">Data</th>
+                <th class="py-2 px-2">Typ</th>
+                <th class="py-2 px-2">Kategoria</th>
+                <th class="py-2 px-2">Osoba</th>
+                <th class="py-2 px-2">Opis</th>
+                <th class="py-2 px-2 text-right">Kwota</th>
+                <th class="py-2 pl-2 text-right">Akcja</th>
+              </tr>
+            </thead>
+            <tbody id="unpaidBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- WIDOK: ZESPÓŁ (tylko Szef / Biuro) -->
+      <section id="view-team" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="md:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+          <h2 class="text-lg font-bold mb-3">Zespół</h2>
+          <div id="teamList" class="space-y-2"></div>
+        </div>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+          <h3 class="font-bold mb-3">Dodaj osobę</h3>
+          <form onsubmit="addMember(event)" class="space-y-3">
+            <input id="mName" type="text" required placeholder="Imię i nazwisko" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <select id="mRole" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
+              <option value="pracownik">Pracownik</option>
+              <option value="biuro">Biuro (pełny dostęp)</option>
+              <option value="szef">Szef (pełny dostęp)</option>
+            </select>
+            <input id="mPin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="PIN (4 cyfry)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
+            <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded-xl text-sm cursor-pointer">
+              + Dodaj
+            </button>
+          </form>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+<script>
+  const STORAGE_KEY = 'faktury_lk_v1';
+  const INCOME_CATS = ['Faktura', 'Usługa', 'Gotówka', 'Inne'];
+  const EXPENSE_CATS = ['Środki czystości', 'Paliwo', 'Zakupy', 'Narzędzia', 'Samochody', 'Inne'];
+
+  const DEFAULT_DATA = {
+    initialBalance: 0,
+    users: [
+      { id: 'u1', name: 'Szef', role: 'szef', pin: '1234' },
+      { id: 'u2', name: 'Biuro', role: 'biuro', pin: '0000' },
+      { id: 'u3', name: 'Jan Kowalski', role: 'pracownik', pin: '1111' },
+      { id: 'u4', name: 'Marek Nowak', role: 'pracownik', pin: '2222' }
+    ],
+    entries: []
+  };
+
+  let data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  let currentUser = null;
+  let viewDate = new Date();
+  let selectedDate = isoDate(new Date());
+
+  function isoDate(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function money(n) { return (Number(n) || 0).toFixed(2).replace('.', ',') + ' zł'; }
+  function isAdmin() { return currentUser && (currentUser.role === 'szef' || currentUser.role === 'biuro'); }
+  function userName(id) { return (data.users.find(u => u.id === id) || {}).name || 'Nieznany'; }
+
+  function loadData() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (raw && Array.isArray(raw.users) && raw.users.length) {
+        data = {
+          initialBalance: Number(raw.initialBalance) || 0,
+          users: raw.users,
+          entries: Array.isArray(raw.entries) ? raw.entries : []
+        };
+      }
+    } catch (e) {}
+  }
+
+  function saveData() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+  }
+
+  function fillLoginSelect() {
+    const sel = document.getElementById('loginUser');
+    sel.innerHTML = data.users.map(u => `<option value="${u.id}">${u.name} (${u.role})</option>`).join('');
+  }
+
+  function handleLogin(e) {
+    e.preventDefault();
+    const uid = document.getElementById('loginUser').value;
+    const pin = document.getElementById('loginPin').value.trim();
+    const err = document.getElementById('loginErr');
+    const user = data.users.find(u => u.id === uid);
+    if (!user || user.pin !== pin) {
+      err.textContent = 'Nieprawidłowy kod PIN.';
+      err.classList.remove('hidden');
+      return;
+    }
+    err.classList.add('hidden');
+    currentUser = user;
+    document.getElementById('loginPin').value = '';
+    document.getElementById('loginScreen').classList.add('hidden');
+    document.getElementById('appScreen').classList.remove('hidden');
+    document.getElementById('userBadge').textContent = `${user.name} (${user.role})`;
+    document.getElementById('roleSubtitle').textContent = isAdmin() ? 'Tryb zarządzania (pełny dostęp)' : 'Tryb pracownika';
+    document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin()));
+    switchTab('calendar');
+    renderAll();
+  }
+
+  function logout() {
+    currentUser = null;
+    document.getElementById('appScreen').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+    fillLoginSelect();
+  }
+
+  function switchTab(tab) {
+    ['calendar', 'pending', 'unpaid', 'team'].forEach(t => {
+      const v = document.getElementById('view-' + t);
+      const b = document.getElementById('tab-' + t);
+      if (v) v.classList.toggle('hidden', t !== tab);
+      if (b) {
+        b.classList.toggle('border-amber-500', t === tab);
+        b.classList.toggle('text-amber-400', t === tab);
+        b.classList.toggle('border-transparent', t !== tab);
+        b.classList.toggle('text-slate-300', t !== tab);
+      }
+    });
+    renderAll();
+  }
+
+  function updateCats() {
+    const type = document.getElementById('fType').value;
+    const cats = type === 'income' ? INCOME_CATS : EXPENSE_CATS;
+    document.getElementById('fCat').innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+
+  function visibleEntries() {
+    return isAdmin() ? data.entries : data.entries.filter(e => e.userId === currentUser.id);
+  }
+
+  function saveBalance(e) {
+    e.preventDefault();
+    const v = parseFloat(document.getElementById('startBalInput').value);
+    data.initialBalance = isNaN(v) ? 0 : v;
+    saveData();
+    renderAll();
+  }
+
+  function changeMonth(delta) {
+    viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + delta, 1);
+    renderCalendar();
+  }
+
+  function pickDay(ds) {
+    selectedDate = ds;
+    renderCalendar();
+    renderDayPanel();
+  }
+
+  function addEntry(e) {
+    e.preventDefault();
+    data.entries.push({
+      id: 'e' + Date.now(),
+      date: selectedDate,
+      type: document.getElementById('fType').value,
+      category: document.getElementById('fCat').value,
+      amount: parseFloat(document.getElementById('fAmount').value),
+      payment: document.getElementById('fPay').value,
+      desc: document.getElementById('fDesc').value.trim(),
+      unpaid: document.getElementById('fUnpaid').checked,
+      approved: isAdmin(), // wpis pracownika czeka na zatwierdzenie Szefa
+      userId: currentUser.id
+    });
+    e.target.reset();
+    updateCats();
+    saveData();
+    renderAll();
+  }
+
+  function approveEntry(id) {
+    if (!isAdmin()) return;
+    const item = data.entries.find(x => x.id === id);
+    if (!item) return;
+    item.approved = true;
+    saveData();
+    renderAll();
+  }
+
+  function toggleUnpaid(id) {
+    const item = data.entries.find(x => x.id === id);
+    if (!item) return;
+    item.unpaid = !item.unpaid;
+    saveData();
+    renderAll();
+  }
+
+  function removeEntry(id) {
+    data.entries = data.entries.filter(x => x.id !== id);
+    saveData();
+    renderAll();
+  }
+
+  function addMember(e) {
+    e.preventDefault();
+    data.users.push({
+      id: 'u' + Date.now(),
+      name: document.getElementById('mName').value.trim(),
+      role: document.getElementById('mRole').value,
+      pin: document.getElementById('mPin').value.trim()
+    });
+    e.target.reset();
+    saveData();
+    fillLoginSelect();
+    renderTeam();
+  }
+
+  function removeMember(id) {
+    data.users = data.users.filter(u => u.id !== id);
+    saveData();
+    fillLoginSelect();
+    renderTeam();
+  }
+
+  function renderAll() {
+    if (!currentUser) return;
+    renderBalance();
+    renderCalendar();
+    renderDayPanel();
+    renderPending();
+    renderUnpaid();
+    renderTeam();
+  }
+
+  function renderBalance() {
+    if (!isAdmin()) return;
+    const approved = data.entries.filter(e => e.approved !== false);
+    const inc = approved.filter(e => e.type === 'income').reduce((s, e) => s + Number(e.amount), 0);
+    const exp = approved.filter(e => e.type === 'expense').reduce((s, e) => s + Number(e.amount), 0);
+    const unpaid = approved.filter(e => e.unpaid).reduce((s, e) => s + Number(e.amount), 0);
+    const cur = (Number(data.initialBalance) || 0) + inc - exp;
+
+    const el = document.getElementById('balCurrent');
+    el.textContent = money(cur);
+    el.className = `text-2xl sm:text-3xl font-extrabold mt-0.5 ${cur < 0 ? 'text-rose-600' : 'text-slate-900'}`;
+    document.getElementById('balStart').textContent = money(data.initialBalance);
+    document.getElementById('balInc').textContent = '+' + money(inc);
+    document.getElementById('balExp').textContent = '−' + money(exp);
+    document.getElementById('balUnpaid').textContent = money(unpaid);
+    const inp = document.getElementById('startBalInput');
+    if (document.activeElement !== inp) inp.value = data.initialBalance;
+  }
+
+  function renderCalendar() {
+    const y = viewDate.getFullYear();
+    const m = viewDate.getMonth();
+    const mStr = `${y}-${String(m + 1).padStart(2, '0')}`;
+    document.getElementById('monthLabel').textContent = viewDate.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+
+    const vis = visibleEntries();
+    const mApproved = vis.filter(e => e.date.startsWith(mStr) && e.approved !== false);
+    const mInc = mApproved.filter(e => e.type === 'income').reduce((s, e) => s + Number(e.amount), 0);
+    const mExp = mApproved.filter(e => e.type === 'expense').reduce((s, e) => s + Number(e.amount), 0);
+    document.getElementById('mInc').textContent = money(mInc);
+    document.getElementById('mExp').textContent = money(mExp);
+    document.getElementById('mNet').textContent = money(mInc - mExp);
+
+    const first = new Date(y, m, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const days = new Date(y, m + 1, 0).getDate();
+    let html = '';
+    for (let i = 0; i < offset; i++) html += `<div class="cal-day rounded-xl bg-slate-50 border border-dashed border-slate-100"></div>`;
+
+    for (let d = 1; d <= days; d++) {
+      const ds = `${mStr}-${String(d).padStart(2, '0')}`;
+      const list = vis.filter(e => e.date === ds);
+      const inc = list.filter(e => e.type === 'income' && e.approved !== false).reduce((s, e) => s + Number(e.amount), 0);
+      const exp = list.filter(e => e.type === 'expense' && e.approved !== false).reduce((s, e) => s + Number(e.amount), 0);
+      const pend = list.filter(e => e.approved === false).length;
+      const unp = list.some(e => e.unpaid);
+      const isSel = ds === selectedDate;
+      const isToday = ds === isoDate(new Date());
+
+      html += `
+        <button onclick="pickDay('${ds}')" class="cal-day text-left p-1.5 rounded-xl border transition flex flex-col justify-between cursor-pointer ${
+          isSel ? 'border-amber-500 bg-amber-50 ring-2 ring-amber-400/50'
+          : pend > 0 ? 'border-amber-300 bg-amber-50/40'
+          : unp ? 'border-rose-300 bg-rose-50/40'
+          : 'border-slate-200 bg-white hover:bg-slate-50'
+        }">
+          <div class="flex items-center justify-between w-full">
+            <span class="text-[11px] font-bold ${isToday ? 'bg-slate-900 text-white px-1.5 rounded' : 'text-slate-700'}">${d}</span>
+            ${pend > 0 ? `<span class="w-2 h-2 rounded-full bg-amber-500"></span>` : unp ? `<span class="w-2 h-2 rounded-full bg-rose-500"></span>` : ''}
+          </div>
+          <div class="text-[9px] sm:text-[10px] leading-tight space-y-0.5 truncate">
+            ${inc > 0 ? `<div class="text-emerald-600 font-semibold">+${inc.toFixed(0)}</div>` : ''}
+            ${exp > 0 ? `<div class="text-rose-600 font-semibold">−${exp.toFixed(0)}</div>` : ''}
+            ${pend > 0 ? `<div class="text-[9px] font-bold text-amber-800 bg-amber-100 rounded px-1">czeka (${pend})</div>` : ''}
+          </div>
+        </button>`;
+    }
+    document.getElementById('calGrid').innerHTML = html;
+  }
+
+  function renderDayPanel() {
+    const dt = new Date(selectedDate + 'T12:00:00');
+    document.getElementById('dayLabel').textContent = dt.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' });
+    const list = visibleEntries().filter(e => e.date === selectedDate);
+    document.getElementById('dayList').innerHTML = list.length ? list.map(e => {
+      const pend = e.approved === false;
+      return `
+        <div class="p-2.5 rounded-xl border ${pend ? 'border-amber-300 bg-amber-50' : e.unpaid ? 'border-rose-300 bg-rose-50' : 'border-slate-200 bg-slate-50'} flex justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold ${e.type === 'income' ? 'text-emerald-700' : 'text-rose-700'}">
+              ${e.type === 'income' ? '+' : '−'}${money(e.amount)} • ${e.category}
+            </div>
+            <div class="text-[11px] text-slate-600 truncate">${e.desc || 'Brak opisu'} (${e.payment})</div>
+            <div class="flex flex-wrap gap-1 mt-1">
+              <span class="text-[10px] text-slate-400">${userName(e.userId)}</span>
+              ${pend ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">CZEKA NA SZEFA</span>' : ''}
+              ${e.unpaid ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-200 text-rose-800">NIEOPŁACONE</span>' : ''}
+            </div>
+          </div>
+          <div class="flex flex-col gap-1 shrink-0">
+            ${pend && isAdmin() ? `<button onclick="approveEntry('${e.id}')" class="text-[10px] font-bold px-2 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">Zatwierdź</button>` : ''}
+            <button onclick="toggleUnpaid('${e.id}')" class="text-[10px] font-semibold px-2 py-1 rounded border cursor-pointer ${e.unpaid ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-rose-700 border-rose-200'}">
+              ${e.unpaid ? 'Opłacone' : 'Nieopł.'}
+            </button>
+            <button onclick="removeEntry('${e.id}')" class="text-[10px] text-rose-500 hover:bg-rose-100 px-2 py-0.5 rounded cursor-pointer">Usuń</button>
+          </div>
+        </div>`;
+    }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Brak wpisów na ten dzień.</div>';
+  }
+
+  function renderPending() {
+    const list = data.entries.filter(e => e.approved === false).sort((a, b) => a.date.localeCompare(b.date));
+    const badge = document.getElementById('pendingBadge');
+    if (badge) {
+      badge.textContent = list.length;
+      badge.classList.toggle('hidden', list.length === 0);
+    }
+    const box = document.getElementById('pendingList');
+    if (!box) return;
+    box.innerHTML = list.length ? list.map(e => `
+      <div class="bg-white rounded-2xl border border-amber-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div>
+          <div class="text-xs font-bold text-slate-500">${e.date} • ${userName(e.userId)}</div>
+          <div class="text-base font-extrabold ${e.type === 'income' ? 'text-emerald-700' : 'text-rose-700'}">
+            ${e.type === 'income' ? '+' : '−'}${money(e.amount)} • ${e.category}
+          </div>
+          <div class="text-xs text-slate-600">${e.desc || 'Brak opisu'} (${e.payment})</div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="approveEntry('${e.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">Zatwierdź</button>
+          <button onclick="removeEntry('${e.id}')" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold px-3 py-2 rounded-xl cursor-pointer">Odrzuć</button>
+        </div>
+      </div>`).join('') : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-400">Brak faktur oczekujących na zatwierdzenie.</div>';
+  }
+
+  function renderUnpaid() {
+    const list = visibleEntries().filter(e => e.unpaid).sort((a, b) => a.date.localeCompare(b.date));
+    const badge = document.getElementById('unpaidBadge');
+    badge.textContent = list.length;
+    badge.classList.toggle('hidden', list.length === 0);
+    const total = list.reduce((s, e) => s + Number(e.amount), 0);
+    document.getElementById('unpaidTotal').textContent = money(total);
+    document.getElementById('unpaidBody').innerHTML = list.length ? list.map(e => `
+      <tr class="border-b border-slate-100 hover:bg-rose-50/40">
+        <td class="py-2 pr-3 font-semibold text-amber-700">${e.date}</td>
+        <td class="py-2 px-2 font-semibold ${e.type === 'income' ? 'text-emerald-700' : 'text-rose-700'}">${e.type === 'income' ? 'Dochód' : 'Koszt'}</td>
+        <td class="py-2 px-2">${e.category}</td>
+        <td class="py-2 px-2">${userName(e.userId)}</td>
+        <td class="py-2 px-2 text-slate-600">${e.desc || '—'}</td>
+        <td class="py-2 px-2 text-right font-bold text-rose-700">${money(e.amount)}</td>
+        <td class="py-2 pl-2 text-right whitespace-nowrap">
+          <button onclick="toggleUnpaid('${e.id}')" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-600 text-white cursor-pointer">Opłacone</button>
+        </td>
+      </tr>`).join('') : '<tr><td colspan="7" class="text-center py-6 text-slate-400">Brak nieopłaconych wpisów.</td></tr>';
+  }
+
+  function renderTeam() {
+    const box = document.getElementById('teamList');
+    if (!box) return;
+    box.innerHTML = data.users.map(u => `
+      <div class="flex items-center justify-between p-3 rounded-xl border border-slate-200 bg-slate-50">
+        <div>
+          <div class="font-bold text-sm">${u.name}</div>
+          <div class="text-xs text-slate-500">${u.role} • PIN: <strong>${u.pin}</strong></div>
+        </div>
+        ${u.id !== currentUser.id ? `<button onclick="removeMember('${u.id}')" class="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg cursor-pointer">Usuń</button>` : '<span class="text-[11px] text-slate-400">Ty</span>'}
+      </div>`).join('');
+  }
+
+  function exportCSV() {
+    let csv = '\uFEFFData;Typ;Kategoria;Kwota;Płatność;Osoba;Zatwierdzona;Nieopłacona;Opis\n';
+    data.entries.forEach(e => {
+      csv += `${e.date};${e.type === 'income' ? 'Dochód' : 'Koszt'};${e.category};${String(e.amount).replace('.', ',')};${e.payment};${userName(e.userId)};${e.approved === false ? 'NIE' : 'TAK'};${e.unpaid ? 'TAK' : 'NIE'};"${(e.desc || '').replace(/"/g, '""')}"\n`;
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = `faktury-lk-${isoDate(new Date())}.csv`;
+    a.click();
+  }
+
+  loadData();
+  fillLoginSelect();
+  updateCats();
+</script>
+</body>
+</html>
