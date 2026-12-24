@@ -46,8 +46,8 @@
         </button>
       </form>
       <div class="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-400 text-center">
-        Startowe PIN-y: <strong>Szef</strong> (1234) • <strong>Biuro</strong> (0000)<br/>
-        <strong>Jan</strong> (1111) • <strong>Marek</strong> (2222)
+        Startowe PIN-y: <strong>Piotrek</strong> (1234) • <strong>Mariusz</strong> (0000)<br/>
+        <strong>Dominika</strong> (1111)
       </div>
     </div>
   </div>
@@ -94,7 +94,7 @@
 
     <main class="max-w-6xl w-full mx-auto p-3 sm:p-4 flex-1 space-y-4">
 
-      <!-- PASEK SALDA FIRMY (tylko Szef / Biuro) -->
+      <!-- PASEK SALDA FIRMY (tylko Piotrek / Mariusz) -->
       <section class="admin-only hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -185,6 +185,15 @@
               </select>
             </div>
             <input id="fDesc" type="text" placeholder="Opis (np. nr faktury, sklep, paliwo)" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs" />
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Zdjęcie / skan paragonu lub faktury (opcjonalne)</label>
+              <input id="fPhoto" type="file" accept="image/*" capture="environment" onchange="previewPhoto(event)"
+                class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer" />
+              <div id="fPhotoPreviewWrap" class="hidden mt-2 relative inline-block">
+                <img id="fPhotoPreview" src="" alt="Podgląd" class="h-20 rounded-lg border border-slate-200 object-cover" />
+                <button type="button" onclick="clearPhoto()" class="absolute -top-2 -right-2 bg-rose-600 text-white rounded-full w-5 h-5 text-[10px] font-bold flex items-center justify-center shadow cursor-pointer">×</button>
+              </div>
+            </div>
             <label class="flex items-center gap-2 text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 cursor-pointer">
               <input id="fUnpaid" type="checkbox" class="rounded text-rose-600" />
               Oznacz jako nieopłacone
@@ -196,10 +205,10 @@
         </div>
       </section>
 
-      <!-- WIDOK: DO ZATWIERDZENIA (tylko Szef / Biuro) -->
+      <!-- WIDOK: DO ZATWIERDZENIA (tylko Piotrek / Mariusz) -->
       <section id="view-pending" class="hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-amber-200 p-4">
-          <h2 class="text-lg font-bold text-slate-900">Faktury do zatwierdzenia przez Szefa</h2>
+          <h2 class="text-lg font-bold text-slate-900">Faktury do zatwierdzenia przez Piotrka</h2>
           <p class="text-xs text-slate-500 mt-0.5">Dopiero po kliknięciu <strong>Zatwierdź</strong> kwota odejmie się lub doliczy do salda firmy.</p>
         </div>
         <div id="pendingList" class="space-y-2.5"></div>
@@ -235,7 +244,7 @@
         </div>
       </section>
 
-      <!-- WIDOK: ZESPÓŁ (tylko Szef / Biuro) -->
+      <!-- WIDOK: ZESPÓŁ (tylko Piotrek / Mariusz) -->
       <section id="view-team" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="md:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
           <h2 class="text-lg font-bold mb-3">Zespół</h2>
@@ -248,7 +257,7 @@
             <select id="mRole" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white">
               <option value="pracownik">Pracownik</option>
               <option value="biuro">Biuro (pełny dostęp)</option>
-              <option value="szef">Szef (pełny dostęp)</option>
+              <option value="szef">Piotrek / Admin (pełny dostęp)</option>
             </select>
             <input id="mPin" type="text" inputmode="numeric" maxlength="4" pattern="\d{4}" required placeholder="PIN (4 cyfry)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm" />
             <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded-xl text-sm cursor-pointer">
@@ -259,6 +268,14 @@
       </section>
 
     </main>
+  </div>
+
+  <!-- MODAL PODGLĄDU ZDJĘCIA PARAGONU / FAKTURY -->
+  <div id="photoModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4" onclick="closePhotoModal()">
+    <div class="relative max-w-2xl w-full flex flex-col items-center" onclick="event.stopPropagation()">
+      <button onclick="closePhotoModal()" class="mb-2 self-end bg-white text-slate-900 font-bold text-xs px-3 py-1.5 rounded-lg shadow cursor-pointer">Zamknij ×</button>
+      <img id="photoModalImg" src="" alt="Paragon / faktura" class="max-h-[82vh] w-auto rounded-2xl shadow-2xl border border-white/20" />
+    </div>
   </div>
 
 <script>
@@ -273,10 +290,9 @@
   let data = {
     initialBalance: 0,
     users: [
-      { id: 'u1', name: 'Szef', role: 'szef', pin: '1234' },
-      { id: 'u2', name: 'Biuro', role: 'biuro', pin: '0000' },
-      { id: 'u3', name: 'Jan', role: 'pracownik', pin: '1111' },
-      { id: 'u4', name: 'Marek', role: 'pracownik', pin: '2222' }
+      { id: 'u1', name: 'Piotrek', role: 'szef', pin: '1234' },
+      { id: 'u2', name: 'Mariusz', role: 'biuro', pin: '0000' },
+      { id: 'u3', name: 'Dominika', role: 'pracownik', pin: '1111' }
     ],
     entries: []
   };
@@ -285,11 +301,12 @@
   let viewDate = new Date();
   let selectedDate = isoDate(new Date());
   let cloudRef = null;
+  let pendingPhotoDataUrl = null;
 
   function setSyncUI(connected, label) {
+    const badge = document.getElementById('loginSyncBadge');
     const dot = document.getElementById('syncDot');
     const txt = document.getElementById('syncText');
-    const badge = document.getElementById('loginSyncBadge');
     if (dot) dot.className = `w-2 h-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-amber-400'}`;
     if (txt) txt.textContent = label;
     if (badge) {
@@ -303,6 +320,7 @@
       window._lkSetDoc(cloudRef, data).catch(err => console.error('Cloud save error:', err));
     }
   }
+
   function money(n) { return (Number(n) || 0).toFixed(2).replace('.', ',') + ' zł'; }
   function isAdmin() { return currentUser && (currentUser.role === 'szef' || currentUser.role === 'biuro'); }
   function userName(id) { return (data.users.find(u => u.id === id) || {}).name || 'Nieznany'; }
@@ -313,11 +331,54 @@
       if (raw && Array.isArray(raw.users) && raw.users.length) {
         data = {
           initialBalance: Number(raw.initialBalance) || 0,
-          users: raw.users,
+          users: raw.users.map(u => u.id === 'u1' && u.name === 'Szef' ? { ...u, name: 'Piotrek' } : u),
           entries: Array.isArray(raw.entries) ? raw.entries : []
         };
       }
     } catch (e) {}
+  }
+
+  function previewPhoto(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) { clearPhoto(); return; }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 800;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        pendingPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+        document.getElementById('fPhotoPreview').src = pendingPhotoDataUrl;
+        document.getElementById('fPhotoPreviewWrap').classList.remove('hidden');
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearPhoto() {
+    pendingPhotoDataUrl = null;
+    const inp = document.getElementById('fPhoto');
+    if (inp) inp.value = '';
+    const wrap = document.getElementById('fPhotoPreviewWrap');
+    if (wrap) wrap.classList.add('hidden');
+  }
+
+  function openPhotoModal(id) {
+    const item = data.entries.find(x => x.id === id);
+    if (!item || !item.photo) return;
+    document.getElementById('photoModalImg').src = item.photo;
+    document.getElementById('photoModal').classList.remove('hidden');
+  }
+
+  function closePhotoModal() {
+    document.getElementById('photoModal').classList.add('hidden');
+    document.getElementById('photoModalImg').src = '';
   }
 
   function fillLoginSelect() {
@@ -343,7 +404,6 @@
     document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('appScreen').classList.remove('hidden');
     document.getElementById('userBadge').textContent = `${user.name} (${user.role})`;
-    document.getElementById('roleSubtitle').textContent = isAdmin() ? 'Tryb zarządzania (pełny dostęp)' : 'Tryb pracownika';
     document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin()));
     switchTab('calendar');
     renderAll();
@@ -411,10 +471,12 @@
       payment: document.getElementById('fPay').value,
       desc: document.getElementById('fDesc').value.trim(),
       unpaid: document.getElementById('fUnpaid').checked,
-      approved: isAdmin(), // wpis pracownika czeka na zatwierdzenie Szefa
-      userId: currentUser.id
+      approved: isAdmin(),
+      userId: currentUser.id,
+      photo: pendingPhotoDataUrl || null
     });
     e.target.reset();
+    clearPhoto();
     updateCats();
     saveData();
     renderAll();
@@ -430,6 +492,7 @@
   }
 
   function toggleUnpaid(id) {
+    if (!isAdmin()) return;
     const item = data.entries.find(x => x.id === id);
     if (!item) return;
     item.unpaid = !item.unpaid;
@@ -438,6 +501,7 @@
   }
 
   function removeEntry(id) {
+    if (!isAdmin()) return;
     data.entries = data.entries.filter(x => x.id !== id);
     saveData();
     renderAll();
@@ -557,19 +621,21 @@
               ${e.type === 'income' ? '+' : '−'}${money(e.amount)} • ${e.category}
             </div>
             <div class="text-[11px] text-slate-600 truncate">${e.desc || 'Brak opisu'} (${e.payment})</div>
-            <div class="flex flex-wrap gap-1 mt-1">
+            <div class="flex flex-wrap gap-1 mt-1 items-center">
               <span class="text-[10px] text-slate-400">${userName(e.userId)}</span>
-              ${pend ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">CZEKA NA SZEFA</span>' : ''}
+              ${pend ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-200 text-amber-900">CZEKA NA PIOTRKA</span>' : ''}
               ${e.unpaid ? '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-200 text-rose-800">NIEOPŁACONE</span>' : ''}
+              ${e.photo ? `<button onclick="openPhotoModal('${e.id}')" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 hover:bg-sky-200 cursor-pointer">Zobacz zdjęcie</button>` : ''}
             </div>
           </div>
+          ${isAdmin() ? `
           <div class="flex flex-col gap-1 shrink-0">
-            ${pend && isAdmin() ? `<button onclick="approveEntry('${e.id}')" class="text-[10px] font-bold px-2 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">Zatwierdź</button>` : ''}
+            ${pend ? `<button onclick="approveEntry('${e.id}')" class="text-[10px] font-bold px-2 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">Zatwierdź</button>` : ''}
             <button onclick="toggleUnpaid('${e.id}')" class="text-[10px] font-semibold px-2 py-1 rounded border cursor-pointer ${e.unpaid ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-rose-700 border-rose-200'}">
               ${e.unpaid ? 'Opłacone' : 'Nieopł.'}
             </button>
             <button onclick="removeEntry('${e.id}')" class="text-[10px] text-rose-500 hover:bg-rose-100 px-2 py-0.5 rounded cursor-pointer">Usuń</button>
-          </div>
+          </div>` : ''}
         </div>`;
     }).join('') : '<div class="text-xs text-slate-400 text-center py-4">Brak wpisów na ten dzień.</div>';
   }
@@ -585,12 +651,16 @@
     if (!box) return;
     box.innerHTML = list.length ? list.map(e => `
       <div class="bg-white rounded-2xl border border-amber-300 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-        <div>
-          <div class="text-xs font-bold text-slate-500">${e.date} • ${userName(e.userId)}</div>
-          <div class="text-base font-extrabold ${e.type === 'income' ? 'text-emerald-700' : 'text-rose-700'}">
-            ${e.type === 'income' ? '+' : '−'}${money(e.amount)} • ${e.category}
+        <div class="flex items-start gap-3">
+          ${e.photo ? `<img src="${e.photo}" onclick="openPhotoModal('${e.id}')" alt="Paragon" class="w-16 h-16 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0" />` : ''}
+          <div>
+            <div class="text-xs font-bold text-slate-500">${e.date} • ${userName(e.userId)}</div>
+            <div class="text-base font-extrabold ${e.type === 'income' ? 'text-emerald-700' : 'text-rose-700'}">
+              ${e.type === 'income' ? '+' : '−'}${money(e.amount)} • ${e.category}
+            </div>
+            <div class="text-xs text-slate-600">${e.desc || 'Brak opisu'} (${e.payment})</div>
+            ${e.photo ? `<button onclick="openPhotoModal('${e.id}')" class="mt-1 text-[11px] font-semibold text-sky-700 hover:underline cursor-pointer">Powiększ zdjęcie</button>` : ''}
           </div>
-          <div class="text-xs text-slate-600">${e.desc || 'Brak opisu'} (${e.payment})</div>
         </div>
         <div class="flex gap-2">
           <button onclick="approveEntry('${e.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl cursor-pointer">Zatwierdź</button>
@@ -615,7 +685,7 @@
         <td class="py-2 px-2 text-slate-600">${e.desc || '—'}</td>
         <td class="py-2 px-2 text-right font-bold text-rose-700">${money(e.amount)}</td>
         <td class="py-2 pl-2 text-right whitespace-nowrap">
-          <button onclick="toggleUnpaid('${e.id}')" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-600 text-white cursor-pointer">Opłacone</button>
+          ${isAdmin() ? `<button onclick="toggleUnpaid('${e.id}')" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-600 text-white cursor-pointer">Opłacone</button>` : '<span class="text-[11px] text-slate-400">Nieopłacone</span>'}
         </td>
       </tr>`).join('') : '<tr><td colspan="7" class="text-center py-6 text-slate-400">Brak nieopłaconych wpisów.</td></tr>';
   }
@@ -676,7 +746,7 @@
         if (remote && Array.isArray(remote.users) && remote.users.length) {
           data = {
             initialBalance: Number(remote.initialBalance) || 0,
-            users: remote.users,
+            users: remote.users.map(u => u.id === 'u1' && u.name === 'Szef' ? { ...u, name: 'Piotrek' } : u),
             entries: Array.isArray(remote.entries) ? remote.entries : []
           };
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
